@@ -1,0 +1,62 @@
+version: "3.9"
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
+  mongodb:
+    image: mongo:6
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  decoy:
+    build:
+      context: .
+      dockerfile: decoy/Dockerfile
+    container_name: decoy
+    env_file: .env
+    depends_on:
+      - rabbitmq
+      - mongodb
+    volumes:
+      - ./decoy_output.log:/app/decoy_output.log
+
+  agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    container_name: agent
+    env_file: .env
+    depends_on:
+      - decoy
+      - rabbitmq
+      - mongodb   
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./decoy_output.log:/app/decoy_output.log
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: backend
+    env_file: .env
+    depends_on:
+      - rabbitmq
+      - mongodb
+      - agent
+    ports:
+      - "8000:8000"
+
+volumes:
+  mongo_data:
